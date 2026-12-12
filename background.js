@@ -183,6 +183,6 @@ chrome.tabs.onRemoved.addListener(async (tabId) => {
 
 chrome.runtime.onInstalled.addListener(() => {
   get(["speed"]).then((o) => {
-    if (o.speed == null) set({ speed: 16 });
+    if (o.speed == null) set({ speed: 7 });
   });
 });
