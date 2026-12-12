@@ -1,7 +1,7 @@
 // content.js — 主逻辑，注入 onlinestudy.ceic.com 顶层页面：
 //   1) 课程列表页（traineeView）注入浮动面板，循环点击「开始学习/继续学习」；
 //   2) 普通视频页（learningProject）倍速播放到结尾后返回列表；
-//   3) DDI 页（course/iframe）拖拽进度条到结尾后关闭标签页。
+//   3) DDI 页（course/iframe）打开后关闭标签页。
 (() => {
   if (window.__ceicAlMain) return;
   window.__ceicAlMain = true;
@@ -194,7 +194,7 @@
     if (isSeparateTab()) await send({ cmd: "mediaStarted", kind: "video" });
 
     // 不连播：只播放当前这一个视频，播完就返回课程
-    const video = await CEICAL.waitFor(() => CEICAL.findVideo(), 4000);
+    const video = await CEICAL.waitFor(() => CEICAL.findVideo(), 10000);
     if (video) { await playToEnd(video); }
 
     await CEICAL.sleep(1000); // 等待平台记录学习进度

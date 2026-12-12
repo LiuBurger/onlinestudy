@@ -3,7 +3,7 @@
 自动学习 [onlinestudy.ceic.com](https://onlinestudy.ceic.com) 课程列表里的**全部视频**，**只在开始时人工点一下**，之后全程自动化：
 
 - **普通视频**（URL 以 `https://onlinestudy.ceic.com/#/training/learning/task/learningProject?CSCECSource=` 开头）：在当前标签页打开，自动以 1～16x 倍速播放到结尾（**含 7x**），学完自动点击「返回」回到课程列表。
-- **DDI 视频**（URL 以 `https://onlinestudy.ceic.com/#/course/iframe?courseId=` 开头）：会在新标签页打开，通过跨域 iframe 直接把进度条/视频拖到结尾完成播放，完成后自动关闭该标签页并继续下一个。
+- **DDI 视频**（URL 以 `https://onlinestudy.ceic.com/#/course/iframe?courseId=` 开头）：会在新标签页打开，然后自动关闭该标签页并继续下一个。
 - **课程进度直接从网页读取**：已 100% 的视频自动跳过，不会重复学习。
 - 学习进度为 0 的课程点「开始学习」、已有进度的课程点「继续学习」即可，插件会自动循环点击，无需手动逐个打开视频。
 - **PPT / PDF（选做）**：若课程里出现文档类内容，插件会在该页面停留若干秒后自动返回继续。
