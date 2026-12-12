@@ -1,6 +1,6 @@
 // common.js — 被 content.js 与 frame.js 共同使用的纯 DOM 工具。
 (() => {
-  const SRC = "ceic-auto-learn";
+  const SRC = "onlinestudy";
 
   function sleep(ms) { return new Promise((r) => setTimeout(r, ms)); }
 

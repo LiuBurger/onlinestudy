@@ -18,7 +18,7 @@
 
   // 模块级状态（与 chrome.storage.local 同步）
   let running = false;
-  let speed = 16;
+  let speed = 7;
   let listTabId = null;
   let myTabId = null;
   let listHash = "";
