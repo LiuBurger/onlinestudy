@@ -1,0 +1,27 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+  <meta charset="UTF-8">
+  <style>
+    body { width: 244px; font: 13px/1.5 -apple-system, "Segoe UI", "Microsoft YaHei", sans-serif; margin: 0; padding: 12px; }
+    h3 { margin: 0 0 10px; font-size: 15px; }
+    .row { display: flex; align-items: center; gap: 8px; margin-bottom: 10px; }
+    select { flex: 1; padding: 4px; border: 1px solid #d9d9d9; border-radius: 6px; }
+    #status { color: #465dcd; min-height: 18px; margin-bottom: 10px; word-break: break-all; }
+    button { width: 100%; padding: 8px 0; border: none; border-radius: 8px; cursor: pointer; font-size: 14px; }
+    #start { background: #465dcd; color: #fff; }
+    #start:disabled { opacity: .6; cursor: default; }
+    #stop { background: #f0f0f0; color: #333; margin-top: 6px; }
+    .hint { margin-top: 8px; font-size: 11px; color: #999; }
+  </style>
+</head>
+<body>
+  <h3>网课助教</h3>
+  <div class="row"><label>倍速</label><select id="speed"></select></div>
+  <div id="status">牛牛已就位</div>
+  <button id="start">牛马干活</button>
+  <button id="stop">开摆</button>
+  <div class="hint">在课程列表页点击「牛马干活」即可；也可直接使用页面上的浮动面板。</div>
+  <script src="popup.js"></script>
+</body>
+</html>

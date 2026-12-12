@@ -1,0 +1,23 @@
+{
+  "manifest_version": 3,
+  "name": "网课助教",
+  "version": "1.0.0",
+  "description": "Go to https://github.com/LiuBurger/onlinestudy for updates and more information. Powered by Burger.",
+  "permissions": ["storage"],
+  "host_permissions": ["*://onlinestudy.ceic.com/*"],
+  "background": {
+    "service_worker": "background.js"
+  },
+  "action": {
+    "default_popup": "popup.html",
+    "default_title": "网课助教"
+  },
+  "content_scripts": [
+    {
+      "matches": ["*://onlinestudy.ceic.com/*"],
+      "js": ["common.js", "content.js"],
+      "run_at": "document_idle",
+      "all_frames": false
+    }
+  ]
+}
