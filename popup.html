@@ -3,7 +3,13 @@
 <head>
   <meta charset="UTF-8">
   <style>
-    body { width: 244px; font: 13px/1.5 -apple-system, "Segoe UI", "Microsoft YaHei", sans-serif; margin: 0; padding: 12px; }
+    /* 弹窗整体宽度与基础字体 */
+    body {
+      width: 244px;
+      font: 13px/1.5 -apple-system, "Segoe UI", "Microsoft YaHei", sans-serif;
+      margin: 0;
+      padding: 12px;
+    }
     h3 { margin: 0 0 10px; font-size: 15px; }
     .row { display: flex; align-items: center; gap: 8px; margin-bottom: 10px; }
     select { flex: 1; padding: 4px; border: 1px solid #d9d9d9; border-radius: 6px; }
@@ -17,11 +23,16 @@
 </head>
 <body>
   <h3>网课助教</h3>
-  <div class="row"><label>倍速</label><select id="speed"></select></div>
+  <div class="row">
+    <label for="speed">倍速</label>
+    <!-- 倍速选项由 popup.js 动态填充 -->
+    <select id="speed"></select>
+  </div>
   <div id="status">牛牛已就位</div>
   <button id="start">牛马干活</button>
   <button id="stop">开摆</button>
   <div class="hint">在课程列表页点击「牛马干活」即可；也可直接使用页面上的浮动面板。</div>
+  <!-- 在 DOM 元素渲染完成后加载弹窗脚本 -->
   <script src="popup.js"></script>
 </body>
 </html>
