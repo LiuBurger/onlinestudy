@@ -4,14 +4,14 @@ const DDI_RE = /#\/course\/iframe/;
 const CEIC_MATCH = "*://onlinestudy.ceic.com/*";
 const DDI_OPEN_MS = 1500; // DDI 标签页打开后自动关闭的毫秒数
 
-// 保存每个 tabId 对应的定时器，避免同一个标签页被重复设定关闭任务
+// 保存每个 DDI tabId 对应的定时关闭计时器，防止重复注册
 const ddiCloseTimers = {};
 
-// 封装 chrome.storage.local 的读写为 Promise，方便用 async/await
+// 封装 chrome.storage.local 的读写为 Promise
 const getStorage = (keys) => new Promise((resolve) => chrome.storage.local.get(keys, resolve));
 const setStorage = (obj) => new Promise((resolve) => chrome.storage.local.set(obj, resolve));
 
-// 判断 URL 是否属于目标站点
+// 判断 URL 是否属于目标学习网站
 function isCeic(url) {
   try {
     return new URL(url).hostname === "onlinestudy.ceic.com";
@@ -30,7 +30,7 @@ function kindOf(url) {
   return null;
 }
 
-// 向列表页发送指令（如果列表页已被关闭，sendMessage 会抛错，用 try/catch 吞掉即可）
+// 向列表页发送指令（若列表页已关闭则忽略错误）
 async function notifyList(cmd) {
   const { listTabId } = await getStorage(["listTabId"]);
   if (listTabId != null) {
@@ -40,7 +40,7 @@ async function notifyList(cmd) {
   }
 }
 
-// 运行期间若非列表页标签页打开了视频或 DDI，则记录为 pendingTabId 供列表页等待
+// 运行期间若非列表页打开了视频或 DDI，则记录为 pendingTabId
 async function maybeTrackTab(tabId, url) {
   if (!isCeic(url)) return;
   const { running, listTabId } = await getStorage(["running", "listTabId"]);
@@ -51,7 +51,7 @@ async function maybeTrackTab(tabId, url) {
   }
 }
 
-// 运行期间同一时刻只保留最新打开的一个 DDI 标签页，其余多余的立即关掉
+// 运行期间同一时刻只保留最新打开的一个 DDI 标签页，其余多余的立即关闭
 async function sweepDuplicateDdiTabs() {
   const { running } = await getStorage(["running"]);
   if (!running) return;
@@ -61,7 +61,7 @@ async function sweepDuplicateDdiTabs() {
   } catch (e) {
     return;
   }
-  // 按 tab.id 降序排列（通常后开的 id 更大），保留第 0 个，关闭后面的重复项
+  // 按 tab.id 降序排列（通常后开的 id 更大），保留第 0 个，关闭其余
   const ddiTabs = tabs.filter((t) => kindOf(t.url) === "ddi").sort((a, b) => b.id - a.id);
   for (let i = 1; i < ddiTabs.length; i++) {
     try {
@@ -93,7 +93,6 @@ async function handleMessage(msg, sender) {
 
   switch (msg.cmd) {
     case "hello":
-      // 把当前消息发送者所在的标签页 ID 回传给 content.js
       return { ok: true, tabId };
 
     case "start":
@@ -133,7 +132,6 @@ async function handleMessage(msg, sender) {
     }
 
     case "openDdi": {
-      // 由后台静默创建一个 DDI 标签页（active: false 表示不抢当前焦点）
       let tab = null;
       try {
         tab = await chrome.tabs.create({ url: msg.url, active: false });
@@ -150,6 +148,10 @@ async function handleMessage(msg, sender) {
       return { ok: true };
 
     case "mediaDone":
+      if (tabId != null && ddiCloseTimers[tabId]) {
+        clearTimeout(ddiCloseTimers[tabId]);
+        delete ddiCloseTimers[tabId];
+      }
       await setStorage({ pendingTabId: null, pendingKind: null });
       if (tabId != null) {
         try {
@@ -164,7 +166,7 @@ async function handleMessage(msg, sender) {
   }
 }
 
-// 监听消息；return true 告诉 Chrome 我们会异步调用 sendResponse
+// 监听消息；返回 true 表示异步调用 sendResponse
 chrome.runtime.onMessage.addListener((msg, sender, sendResponse) => {
   handleMessage(msg, sender)
     .then(sendResponse)
@@ -187,7 +189,7 @@ chrome.tabs.onUpdated.addListener((tabId, changeInfo, tab) => {
   if (changeInfo.url || changeInfo.status === "loading") {
     maybeTrackTab(tabId, tab.url);
     if (kindOf(tab.url) === "ddi") {
-      scheduleDdiClose(tab.id);
+      scheduleDdiClose(tabId);
       sweepDuplicateDdiTabs();
     }
   }
@@ -195,6 +197,10 @@ chrome.tabs.onUpdated.addListener((tabId, changeInfo, tab) => {
 
 // 若正在等待的 pendingTabId 被关闭，则重置 pending 状态并通知列表页继续
 chrome.tabs.onRemoved.addListener(async (tabId) => {
+  if (ddiCloseTimers[tabId]) {
+    clearTimeout(ddiCloseTimers[tabId]);
+    delete ddiCloseTimers[tabId];
+  }
   const { pendingTabId, running } = await getStorage(["pendingTabId", "running"]);
   if (pendingTabId === tabId && running) {
     await setStorage({ pendingTabId: null, pendingKind: null });

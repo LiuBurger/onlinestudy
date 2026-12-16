@@ -1,4 +1,4 @@
-// content.js — 注入目标页面顶层：列表页控制面板与循环学习、视频页倍速播放、DDI 页配合关闭
+// content.js — 注入目标页面顶层：列表页控制面板与循环学习、视频页倍速播放、DDI 关标签页、PDF 停留后返回刷新
 (() => {
   // 避免同一页面重复注入导致多个循环同时运行
   if (window.__ceicAlMain) return;
@@ -24,8 +24,9 @@
   let pendingTabId = null;
   let pendingKind = null;
 
-  const DOC_WAIT_MS = 30000;      // 疑似文档/PPT 等非视频页面的等待时长
+  const DOC_WAIT_MS = 30000;      // 疑似普通文档/PPT 等页面的等待时长
   const DDI_CYCLE_MS = 2500;      // 点击 DDI 后等待后台关闭与进度同步的时间
+  const PDF_STAY_MS = 1500;       // PDF 在当前页停留的时长，之后返回列表并刷新
   const CLICK_COOLDOWN_MS = 15000;  // 点击后的防重复点击冷却时间
 
   let looping = false;
@@ -88,14 +89,15 @@
     return btns.find((b) => /开始学习|继续学习/.test((b.textContent || "").trim())) || null;
   }
 
-  // 识别卡片所属内容类型
+  // 识别卡片所属内容类型（单独识别 pdf，区分于 ddi、video、group、doc、exam）
   function detectType(card) {
     const left = card.querySelector('[class*="stage-item-card-content__left-body"]');
     const text = left ? (left.textContent || "").replace(/\s+/g, " ") : "";
+    if (/\bPDF\b/i.test(text) || text.includes("pdf")) return "pdf";
     if (/\bDDI\b/i.test(text)) return "ddi";
     if (text.includes("视频")) return "video";
     if (text.includes("课程")) return "group";
-    if (/PPT|PDF|文档|图文/i.test(text)) return "doc";
+    if (/PPT|文档|图文/i.test(text)) return "doc";
     if (/考试|测试|问卷|考核/i.test(text)) return "exam";
     return "unknown";
   }
@@ -178,7 +180,7 @@
     }
   }
 
-  // ---------------- 视频与 DDI 处理 ----------------
+  // ---------------- 视频 / DDI / PDF 处理 ----------------
 
   // 持续将视频设为当前倍速并静音播放，直到播放结束或接近结尾
   async function playToEnd(video) {
@@ -246,8 +248,8 @@
 
   // ---------------- 列表页操作与循环调度 ----------------
 
-  // 尝试点击 DDI 卡片及其内部可点击元素，直到检测到有新标签页打开
-  async function clickDdiCard(card) {
+  // 尝试点击卡片及其内部可点击元素；若检测到打开了新标签页则返回 true，否则返回 false
+  async function clickCardAndCheckTab(card) {
     const targets = [
       card,
       card.querySelector('[class*="title_"]'),
@@ -268,22 +270,29 @@
     return false;
   }
 
-  // 打开 DDI 卡片，等待后台自动关闭并刷新列表页进度（连续 3 次未完成则提示人工检查）
-  async function openDdiAndReload(target) {
-    const { lastDdiId, lastDdiStuck } = await storageGet(["lastDdiId", "lastDdiStuck"]);
-    const stuckCount = lastDdiId === target.courseId ? (lastDdiStuck || 0) : 0;
+  // 检查某课程是否连续多次卡住（按“类型 + courseId”记录）
+  async function checkStuck(target) {
+    const key = `${target.type}_${target.courseId}`;
+    const { lastItemKey, lastItemStuck } = await storageGet(["lastItemKey", "lastItemStuck"]);
+    const stuckCount = lastItemKey === key ? (lastItemStuck || 0) : 0;
     if (stuckCount >= 3) {
       await finish(`课程「${target.title}」连续多次无法完成，请人工检查`);
-      return;
+      return true;
     }
-    await storageSet({ lastDdiId: target.courseId, lastDdiStuck: stuckCount + 1 });
+    await storageSet({ lastItemKey: key, lastItemStuck: stuckCount + 1 });
+    return false;
+  }
+
+  // DDI 处理：点击卡片打开标签页 → 等待后台自动关闭与进度同步 → 刷新列表页
+  async function openDdiAndReload(target) {
+    if (await checkStuck(target)) return;
 
     log(`点击 DDI 卡片：${target.courseId}「${target.title}」`);
     setStatus(`学习中：${target.title}`);
 
-    const opened = await clickDdiCard(target.el);
-    if (!opened) {
-      log("点击卡片未打开标签页，稍后重试");
+    const openedTab = await clickCardAndCheckTab(target.el);
+    if (!openedTab) {
+      log("点击 DDI 卡片未打开标签页，稍后重试");
       blockUntil = Date.now() + CLICK_COOLDOWN_MS;
       return;
     }
@@ -291,6 +300,36 @@
     if (!(await sleepOrStop(DDI_CYCLE_MS))) return;
     log("刷新课程页面以更新进度");
     location.reload();
+  }
+
+  // PDF 处理：在当前页停留片刻后返回列表页，再刷新页面更新进度
+  async function openPdfAndBackReload(target) {
+    if (await checkStuck(target)) return;
+
+    listHash = location.hash;
+    await storageSet({ listHash });
+    log(`点击 PDF 卡片：${target.courseId}「${target.title}」`);
+    setStatus(`学习中（PDF）：${target.title}`);
+
+    // 点击 PDF 卡片（即使未开新标签页也视为在当前页触发了打开）
+    const openedTab = await clickCardAndCheckTab(target.el);
+    if (openedTab) {
+      if (!(await sleepOrStop(DDI_CYCLE_MS))) return;
+      log("刷新课程页面以更新进度");
+      location.reload();
+      return;
+    }
+
+    // 当前页内打开：停留片刻后返回列表页并刷新
+    if (!(await sleepOrStop(PDF_STAY_MS))) return;
+    if (route() !== "list") {
+      await goBackToList();
+      await CEICAL.waitFor(() => (route() === "list" ? true : null), 5000);
+    }
+    if (await sleepOrStop(600)) {
+      log("PDF 处理完成，刷新列表页更新进度");
+      location.reload();
+    }
   }
 
   // 点击“开始学习/继续学习”按钮进入下一项课程
@@ -315,7 +354,7 @@
     }
   }
 
-  // 扫描列表页未完成课程（视频或 DDI）并触发下一步操作
+  // 扫描列表页未完成课程（视频 / DDI / PDF）并触发对应处理
   async function handleList() {
     if (Date.now() < blockUntil) {
       await CEICAL.sleep(800);
@@ -338,7 +377,7 @@
     }
 
     const incomplete = items.filter(
-      (item) => (item.type === "video" || item.type === "ddi") && item.progress < 100
+      (item) => (item.type === "video" || item.type === "ddi" || item.type === "pdf") && item.progress < 100
     );
     if (!incomplete.length) {
       await finish("全部课程已完成🎉\n🐮🐴已解放");
@@ -348,6 +387,8 @@
     const nextTarget = incomplete[0];
     if (nextTarget.type === "ddi") {
       await openDdiAndReload(nextTarget);
+    } else if (nextTarget.type === "pdf") {
+      await openPdfAndBackReload(nextTarget);
     } else {
       await clickContinue();
     }
@@ -387,7 +428,7 @@
       await CEICAL.sleep(3000);
       return;
     }
-    log("疑似文档/PPT/PDF 页面，等待", DOC_WAIT_MS / 1000, "秒");
+    log("疑似文档/PPT 等页面，等待", DOC_WAIT_MS / 1000, "秒");
     await CEICAL.sleep(DOC_WAIT_MS);
     await goBackToList();
     await CEICAL.sleep(1200);
